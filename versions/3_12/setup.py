@@ -12,8 +12,10 @@ setup(
     license='MIT',
     requires_python='>=3.12',
     packages=find_packages(),
-    install_requires=[  # List your dependencies here
-        'grpcio==1.66.1',
-        'protobuf==5.27.2'
+    # Lower bounds = the versions the code is generated with (the generated modules check them at import).
+    # Ranges, not exact pins: customers can take the grpcio / protobuf security fixes without a new SDK release.
+    install_requires=[
+        'grpcio>=1.66.1,<2',
+        'protobuf>=5.27.2,<7'
     ],
 )
