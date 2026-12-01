@@ -50,8 +50,8 @@ And in your `setup.py`:
 
 ```python
 install_requires=[
-    'grpcio==1.66.1',
-    'protobuf==5.27.2'
+    'grpcio>=1.66.1,<2',
+    'protobuf>=5.27.2,<6'
 ],
 ```
 
