@@ -2,5 +2,12 @@
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
     "extends": [
         "local>KodyPay/kp-renovate"
+    ],
+    "packageRules": [
+        {
+            "description": "versions/3_6 (Python 3.6, end of life) is not published to PyPI and its pins cannot move: no updates. Only versions/3_12 (the PyPI package) and the GitHub Actions are tracked.",
+            "matchFileNames": ["versions/3_6/**"],
+            "enabled": false
+        }
     ]
 }
