@@ -3,11 +3,13 @@
     "extends": [
         "local>KodyPay/kp-renovate"
     ],
+    "ignorePaths": ["**/node_modules/**", "**/bower_components/**", "**/vendor/**", "**/examples/**", "**/__tests__/**", "**/test/**", "**/tests/**", "**/__fixtures__/**", "versions/3_6/**"],
     "packageRules": [
         {
-            "description": "versions/3_6 (Python 3.6, end of life) is not published to PyPI and its pins cannot move: no updates. Only versions/3_12 (the PyPI package) and the GitHub Actions are tracked.",
-            "matchFileNames": ["versions/3_6/**"],
-            "enabled": false
+            "description": "Runtime dependencies of the PyPI package and the generator that sets their minimum versions reach every customer at the next release: security fixes only, reviewed by a person. versions/3_6 (Python 3.6, end of life, not on PyPI) is ignored.",
+            "matchFileNames": ["versions/3_12/**"],
+            "enabled": false,
+            "automerge": false
         }
     ]
 }
