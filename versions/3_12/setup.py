@@ -16,6 +16,6 @@ setup(
     # Ranges, not exact pins: customers can take the grpcio / protobuf security fixes without a new SDK release.
     install_requires=[
         'grpcio>=1.66.1,<2',
-        'protobuf>=5.27.2,<7'
+        'protobuf>=5.27.2,<6'
     ],
 )
