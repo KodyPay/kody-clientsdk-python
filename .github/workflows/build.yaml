@@ -161,7 +161,19 @@ jobs:
       - build-python-3_6
       - build-publish-python-3_12
     runs-on: ubuntu-latest
+    environment: release
     steps:
+      # Short-lived token of the release GitHub App (bypass actor of the org
+      # ruleset tag-protection), replacing the GH_PUB_RELEASE PAT. The key is
+      # a secret of the `release` environment, readable from main only.
+      - name: Create release App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       - name: Retrieve Artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -169,6 +181,7 @@ jobs:
       - name: Create Release
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
         with:
+          token: ${{ steps.app-token.outputs.token }}
           name: "${{ needs.tagging.outputs.tag }}"
           tag: "${{ needs.tagging.outputs.tag }}"
           omitBody: true
