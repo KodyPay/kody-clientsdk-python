@@ -1,0 +1,148 @@
+name: release
+
+# Builds the SDK from the code kp-protocols-clientsdk generates with Buf
+# (its reusable sdk-generate workflow), publishes the Python 3.12+ package to
+# PyPI and creates this repository's release with the Python 3.6 sdist, with
+# the kp-protocols-clientsdk tag as version.
+# - proto-release: sent by kp-protocols-clientsdk's release workflow with the tag.
+# - workflow_dispatch: (re)release a given tag by hand.
+# - pull_request: build only, from kp-protocols-clientsdk main.
+on:
+  repository_dispatch:
+    types: [proto-release]
+  workflow_dispatch:
+    inputs:
+      kp_tag:
+        description: 'kp-protocols-clientsdk tag to release (e.g. v1.8.20, or v1.8.20-alpha.1 for a pre-release)'
+        required: true
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          TAG: ${{ github.event.client_payload.tag || inputs.kp_tag }}
+        run: |
+          if [ "${EVENT}" = pull_request ]; then
+            { echo "tag="; echo "version=0.0.0-dev.${PR}"; echo "prerelease=true"; echo "publish=false"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid kp-protocols-clientsdk tag '${TAG}'"; exit 1
+          fi
+          version="${TAG#v}"
+          prerelease=false; [[ "${version}" == *-* ]] && prerelease=true
+          { echo "tag=${TAG}"; echo "version=${version}"; echo "prerelease=${prerelease}"; echo "publish=true"; } >> "$GITHUB_OUTPUT"
+          echo "Release ${TAG} (version ${version}, prerelease ${prerelease})" >> "$GITHUB_STEP_SUMMARY"
+
+  generate:
+    needs: version
+    permissions:
+      contents: read
+    uses: KodyPay/kp-protocols-clientsdk/.github/workflows/sdk-generate.yaml@claude/project-thread-w9bj0j
+    with:
+      ref: ${{ needs.version.outputs.tag }}
+    secrets:
+      BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
+
+  build:
+    needs: [version, generate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-generated
+          path: gen
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build twine
+      - name: Package
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          scripts/package.sh gen/python versions/3_12 "${VERSION}"
+          scripts/package.sh gen/python36 versions/3_6 "${VERSION}"
+          # 3.12+: sdist + wheel for PyPI.
+          python -m build versions/3_12 --outdir dist/pypi
+          # 3.6: sdist only, a release asset. Built with this Python: an sdist
+          # holds sources only (setup-python has no 3.6 on current runners).
+          python -m build --sdist versions/3_6 --outdir dist/py36
+          twine check dist/pypi/* dist/py36/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build]
+    if: ${{ needs.version.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    # PYPI_PASSWORD (API token) is a secret of the repository or of `release`,
+    # which only deploys from main.
+    environment: release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install twine
+      - name: Publish to PyPI
+        run: twine upload pypi/*
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
+
+  release:
+    needs: [version, build, publish]
+    if: ${{ needs.version.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions: {}
+    steps:
+      # Short-lived token of the release GitHub App, bypass actor of the org
+      # ruleset tag-protection. Its key is a secret of `release`.
+      - name: Create release App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          flags=(--latest); [ "${PRERELEASE}" = true ] && flags=(--prerelease --latest=false)
+          gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" \
+            --title "${TAG}" --notes "Generated from [kp-protocols-clientsdk ${TAG}](https://github.com/KodyPay/kp-protocols-clientsdk/releases/tag/${TAG}). Python 3.12+: https://pypi.org/project/kody-clientsdk-python/${TAG#v}/ ; Python 3.6: the sdist below." \
+            "${flags[@]}" py36/*.tar.gz
