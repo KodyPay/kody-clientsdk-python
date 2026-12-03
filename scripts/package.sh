@@ -17,8 +17,8 @@ find "$pkg" -type f -name '*.py' -exec sed -i \
   -e '/^from / s/com\.kodypay\.grpc/kody_clientsdk_python/g' {} +
 echo "__version__ = '${version}'" > "$pkg/__init__.py"
 # "# Protobuf Python Version: 5.27.2" (protobuf 4.26+), "GRPC_GENERATED_VERSION = '1.66.1'" (grpc 1.63+).
-protobuf=$(grep -rhoP '^# Protobuf Python Version: \K[0-9.]+' "$pkg" | sort -u)
-grpcio=$(grep -rhoP "^GRPC_GENERATED_VERSION = '\K[0-9.]+" "$pkg" | sort -u)
+protobuf=$( { grep -rhoP '^# Protobuf Python Version: \K[0-9.]+' "$pkg" || true; } | sort -u)
+grpcio=$( { grep -rhoP "^GRPC_GENERATED_VERSION = '\K[0-9.]+" "$pkg" || true; } | sort -u)
 if [ -n "${protobuf}${grpcio}" ]; then
   if [ "$(wc -w <<<"${protobuf}")" != 1 ] || [ "$(wc -w <<<"${grpcio}")" != 1 ]; then
     echo "error: expected one protobuf and one grpcio version, got '${protobuf}' / '${grpcio}'" >&2; exit 1
