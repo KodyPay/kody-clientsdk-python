@@ -1,0 +1,14 @@
+# Python 3.6 SDK (versions/3_6, protobuf 3.19 runtime). The BSR has no plugins
+# that old, so this runs with local ones: grpcio-tools 1.48.2 (protoc 3.19.5),
+# the last release for Python 3.6, whose version the release workflow reads from
+# the pins in versions/3_6/setup.py (the single place for them):
+#   pip install grpcio-tools==1.48.2 protobuf==3.19.6 'setuptools<70'
+#   buf generate --template buf.gen.python36.yaml <protos>
+version: v2
+clean: true
+plugins:
+  - protoc_builtin: python
+    protoc_path: [python3, -m, grpc_tools.protoc]
+    out: gen/python36
+  - local: scripts/protoc-gen-grpc_python
+    out: gen/python36

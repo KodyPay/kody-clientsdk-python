@@ -1,6 +1,7 @@
 from setuptools import setup, find_packages
 
-from kody_clientsdk_python import __version__ as version
+# Written by scripts/package.sh: the versions the code was generated with (buf.gen.yaml).
+from kody_clientsdk_python import __version__ as version, __protobuf_version__, __grpcio_version__
 setup(
     name="kody_clientsdk_python",
     version=version,
@@ -15,7 +16,7 @@ setup(
     # Lower bounds = the versions the code is generated with (the generated modules check them at import).
     # Ranges, not exact pins: customers can take the grpcio / protobuf security fixes without a new SDK release.
     install_requires=[
-        'grpcio>=1.66.1,<2',
-        'protobuf>=5.27.2,<6'
+        f'grpcio>={__grpcio_version__},<{int(__grpcio_version__.split(".")[0]) + 1}',
+        f'protobuf>={__protobuf_version__},<{int(__protobuf_version__.split(".")[0]) + 1}',
     ],
 )
