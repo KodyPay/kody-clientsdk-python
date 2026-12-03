@@ -1,4 +1,0 @@
-# grpcio-tools generates the SDK: its version sets the minimum grpcio / protobuf runtime the generated code accepts.
-# Keep it pinned and move the lower bounds in setup.py with it.
-grpcio-tools==1.66.1
-kody-clientsdk-python

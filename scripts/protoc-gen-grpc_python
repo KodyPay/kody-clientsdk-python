@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""protoc plugin wrapper around grpcio-tools for `buf generate` with local plugins.
+
+grpcio-tools only ships the Python gRPC generator inside its own protoc, so
+this plugin re-runs that protoc on the descriptors buf sends and returns the
+generated *_pb2_grpc.py files. Uses the grpcio-tools of the current Python env.
+"""
+import os
+import sys
+import tempfile
+
+from google.protobuf import descriptor_pb2
+from google.protobuf.compiler import plugin_pb2
+from grpc_tools import protoc
+
+req = plugin_pb2.CodeGeneratorRequest.FromString(sys.stdin.buffer.read())
+resp = plugin_pb2.CodeGeneratorResponse()
+with tempfile.TemporaryDirectory() as tmp:
+    fds = descriptor_pb2.FileDescriptorSet(file=req.proto_file)
+    fds_path = os.path.join(tmp, "in.binpb")
+    with open(fds_path, "wb") as f:
+        f.write(fds.SerializeToString())
+    out = os.path.join(tmp, "out")
+    os.mkdir(out)
+    opt = f"{req.parameter}:" if req.parameter else ""
+    rc = protoc.main(["protoc", f"--descriptor_set_in={fds_path}",
+                      f"--grpc_python_out={opt}{out}", *req.file_to_generate])
+    if rc != 0:
+        resp.error = f"grpc_tools.protoc exited with {rc}"
+    else:
+        for root, _, files in os.walk(out):
+            for name in sorted(files):
+                path = os.path.join(root, name)
+                with open(path) as f:
+                    resp.file.add(name=os.path.relpath(path, out), content=f.read())
+sys.stdout.buffer.write(resp.SerializeToString())

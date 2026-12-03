@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Lays out the kody_clientsdk_python package from the code kp-protocols-clientsdk's
-# sdk-generate workflow generates with Buf (gen/python or gen/python36):
+# Lays out the kody_clientsdk_python package from the code `buf generate` writes
+# (gen/python with buf.gen.yaml, gen/python36 with buf.gen.python36.yaml):
 #   scripts/package.sh gen/python versions/3_12 1.2.3
 # Python protoc has no package-prefix option, so com.kodypay.grpc is renamed
 # to kody_clientsdk_python in the import lines (as the previous build did).
+# For current generators, also records the protobuf / grpcio versions the code
+# was generated with (the minimum runtime it accepts) for setup.py.
 set -euo pipefail
 gen=$1 dest=$2 version=$3
 pkg="$dest/kody_clientsdk_python"
@@ -14,3 +16,12 @@ find "$pkg" -type f -name '*.py' -exec sed -i \
   -e '/^import / s/com\.kodypay\.grpc/kody_clientsdk_python/g' \
   -e '/^from / s/com\.kodypay\.grpc/kody_clientsdk_python/g' {} +
 echo "__version__ = '${version}'" > "$pkg/__init__.py"
+# "# Protobuf Python Version: 5.27.2" (protobuf 4.26+), "GRPC_GENERATED_VERSION = '1.66.1'" (grpc 1.63+).
+protobuf=$(grep -rhoP '^# Protobuf Python Version: \K[0-9.]+' "$pkg" | sort -u)
+grpcio=$(grep -rhoP "^GRPC_GENERATED_VERSION = '\K[0-9.]+" "$pkg" | sort -u)
+if [ -n "${protobuf}${grpcio}" ]; then
+  if [ "$(wc -w <<<"${protobuf}")" != 1 ] || [ "$(wc -w <<<"${grpcio}")" != 1 ]; then
+    echo "error: expected one protobuf and one grpcio version, got '${protobuf}' / '${grpcio}'" >&2; exit 1
+  fi
+  { echo "__protobuf_version__ = '${protobuf}'"; echo "__grpcio_version__ = '${grpcio}'"; } >> "$pkg/__init__.py"
+fi
