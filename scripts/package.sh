@@ -16,11 +16,13 @@ find "$pkg" -type f -name '*.py' -exec sed -i \
   -e '/^import / s/com\.kodypay\.grpc/kody_clientsdk_python/g' \
   -e '/^from / s/com\.kodypay\.grpc/kody_clientsdk_python/g' {} +
 echo "__version__ = '${version}'" > "$pkg/__init__.py"
-# "# Protobuf Python Version: 5.27.2" (protobuf 4.26+), "GRPC_GENERATED_VERSION = '1.66.1'" (grpc 1.63+).
+# protobuf: from the generated code ("# Protobuf Python Version: 5.27.2", protobuf
+# 4.26+; its major does not follow the plugin version). grpcio: the grpc/python
+# plugin version in buf.gen.yaml. Absent from the 3.6 code, pinned in its setup.py.
 protobuf=$( { grep -rhoP '^# Protobuf Python Version: \K[0-9.]+' "$pkg" || true; } | sort -u)
-grpcio=$( { grep -rhoP "^GRPC_GENERATED_VERSION = '\K[0-9.]+" "$pkg" || true; } | sort -u)
-if [ -n "${protobuf}${grpcio}" ]; then
-  if [ "$(wc -w <<<"${protobuf}")" != 1 ] || [ "$(wc -w <<<"${grpcio}")" != 1 ]; then
+if [ -n "${protobuf}" ]; then
+  grpcio=$(grep -oP 'remote: buf\.build/grpc/python:v\K[0-9.]+' "$(dirname "$0")/../buf.gen.yaml")
+  if [ "$(wc -w <<<"${protobuf}")" != 1 ] || [ -z "${grpcio}" ]; then
     echo "error: expected one protobuf and one grpcio version, got '${protobuf}' / '${grpcio}'" >&2; exit 1
   fi
   { echo "__protobuf_version__ = '${protobuf}'"; echo "__grpcio_version__ = '${grpcio}'"; } >> "$pkg/__init__.py"

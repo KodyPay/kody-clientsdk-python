@@ -1,6 +1,6 @@
 # Python 3.12+ SDK (versions/3_12). Single place for the versions:
-# scripts/package.sh reads the protobuf / grpcio runtime minimums from the
-# generated code (protobuf 5.27.2, grpcio 1.66.1) and setup.py uses them.
+# scripts/package.sh takes the protobuf / grpcio runtime minimums from the
+# generated code and these plugins (protobuf 5.27.2, grpcio 1.66.1) for setup.py.
 version: v2
 clean: true
 plugins:
