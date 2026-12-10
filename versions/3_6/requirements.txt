@@ -1,2 +1,0 @@
-grpcio-tools
-https://github.com/KodyPay/kody-clientsdk-python/releases/download/v1.5.4/kody_clientsdk_python-1.5.4.tar.gz
