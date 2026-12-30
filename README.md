@@ -21,8 +21,6 @@ Available languages:
 
 The advantages of using the Kody Client library instead of a REST API are:
 - Maintained by Kody.
-- Built-in authentication and increased security.
-- Built-in retries.
 - Idiomatic for each language.
 - Efficient protocol buffer HTTP request body.
 - Quicker development.
@@ -34,7 +32,7 @@ If your coding language is not listed, please let the Kody team know and we will
 
 ### Requirements
 
-- Python 3.7 or later
+- Python 3.12 or later
 - pip / virtualenv (optional)
 - gRPC and Protobuf libraries
 
@@ -78,8 +76,17 @@ These credentials will be shared with you during the technical integration onboa
 
 ### Host names
 
-- Development and test: `https://grpc-staging.kodypay.com`
-- Live: `https://grpc.kodypay.com`
+Pass the host name without `https://`, with port 443.
+
+Development and test:
+- Default: `grpc-staging.kodypay.com`
+- Asia: `grpc-staging-ap.kodypay.com`
+- Europe: `grpc-staging-eu.kodypay.com`
+
+Live:
+- Default: `grpc.kodypay.com`
+- Asia: `grpc-ap.kodypay.com`
+- Europe: `grpc-eu.kodypay.com`
 
 ### API Authentication
 
